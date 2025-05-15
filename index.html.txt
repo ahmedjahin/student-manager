@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>إضافة طالب</title>
+  <style>
+    body { font-family: Arial; direction: rtl; padding: 20px; }
+    label { display: block; margin-top: 10px; }
+    input, select { width: 100%; padding: 5px; }
+    button { margin-top: 15px; padding: 10px; }
+  </style>
+</head>
+<body>
+  <h2>إضافة طالب جديد</h2>
+  <form id="studentForm">
+    <label>الاسم:</label>
+    <input type="text" id="name" required>
+
+    <label>الصف:</label>
+    <select id="grade" required>
+      <option value="">-- اختر الصف --</option>
+      <option value="الأول متوسط">الأول متوسط</option>
+      <option value="الثاني متوسط">الثاني متوسط</option>
+      <option value="الثالث متوسط">الثالث متوسط</option>
+    </select>
+
+    <label>رقم الجوال:</label>
+    <input type="text" id="phone" required>
+
+    <label>رقم الهوية:</label>
+    <input type="text" id="id" required>
+
+    <button type="submit">حفظ</button>
+  </form>
+
+  <br>
+  <a href="list.html">عرض جميع الطلاب</a>
+
+  <script>
+    document.getElementById('studentForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const student = {
+        name: document.getElementById('name').value,
+        grade: document.getElementById('grade').value,
+        phone: document.getElementById('phone').value,
+        id: document.getElementById('id').value,
+      };
+
+      let students = JSON.parse(localStorage.getItem('students')) || [];
+      students.push(student);
+      localStorage.setItem('students', JSON.stringify(students));
+
+      alert("تمت إضافة الطالب بنجاح");
+      this.reset();
+    });
+  </script>
+</body>
+</html>

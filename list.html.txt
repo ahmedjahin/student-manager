@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>قائمة الطلاب</title>
+  <style>
+    body { font-family: Arial; direction: rtl; padding: 20px; }
+    h2 { margin-top: 30px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>قوائم الطلاب حسب الصف</h1>
+
+  <div id="studentTables"></div>
+
+  <a href="index.html">العودة لإضافة طالب</a>
+
+  <script>
+    const students = JSON.parse(localStorage.getItem('students')) || [];
+
+    const grades = ["الأول متوسط", "الثاني متوسط", "الثالث متوسط"];
+    const container = document.getElementById("studentTables");
+
+    grades.forEach(grade => {
+      const filtered = students.filter(s => s.grade === grade);
+      if (filtered.length) {
+        const section = document.createElement('div');
+        section.innerHTML = `
+          <h2>${grade}</h2>
+          <table>
+            <tr><th>الاسم</th><th>رقم الجوال</th><th>رقم الهوية</th></tr>
+            ${filtered.map(s => `
+              <tr>
+                <td>${s.name}</td>
+                <td>${s.phone}</td>
+                <td>${s.id}</td>
+              </tr>
+            `).join('')}
+          </table>
+        `;
+        container.appendChild(section);
+      }
+    });
+  </script>
+</body>
+</html>
