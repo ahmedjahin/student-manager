@@ -468,19 +468,34 @@ async def get_student_report(student_id: str, user: User = Depends(get_current_u
 # Dashboard stats
 @api_router.get("/stats/dashboard")
 async def get_dashboard_stats(user: User = Depends(get_current_user)):
-    """Get dashboard statistics"""
+    """Get dashboard statistics using optimized aggregation"""
     total_students = await db.students.count_documents({"is_active": True})
     
-    # Today's attendance
+    # Today's attendance using aggregation
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     today_end = today_start + timedelta(days=1)
     
-    today_logs = await db.attendance_logs.find({
-        "punch_time": {"$gte": today_start, "$lt": today_end},
-        "punch_type": "CHECK_IN"
-    }, {"_id": 0}).to_list(10000)
+    # Use aggregation to count distinct students who checked in today
+    pipeline = [
+        {
+            "$match": {
+                "punch_time": {"$gte": today_start, "$lt": today_end},
+                "punch_type": "CHECK_IN"
+            }
+        },
+        {
+            "$group": {
+                "_id": "$student_id"
+            }
+        },
+        {
+            "$count": "present_count"
+        }
+    ]
     
-    present_today = len(set([log["student_id"] for log in today_logs]))
+    result = await db.attendance_logs.aggregate(pipeline).to_list(1)
+    present_today = result[0]["present_count"] if result else 0
+    
     absent_today = total_students - present_today
     attendance_rate = (present_today / total_students * 100) if total_students > 0 else 0
     
