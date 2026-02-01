@@ -596,24 +596,31 @@ async def get_users(user: User = Depends(get_current_user)):
     users = await db.users.find({}, {"_id": 0}).to_list(100)
     return users
 
+class UpdateRoleRequest(BaseModel):
+    role: str
+
 @api_router.put("/users/{user_id}/role")
-async def update_user_role(user_id: str, role: str, current_user: User = Depends(get_current_user)):
+async def update_user_role(
+    user_id: str, 
+    role_data: UpdateRoleRequest,
+    current_user: User = Depends(get_current_user)
+):
     """Update user role"""
     await require_role(current_user, ["admin"])
     
     allowed_roles = ["admin", "operator", "counselor", "principal", "parent"]
-    if role not in allowed_roles:
+    if role_data.role not in allowed_roles:
         raise HTTPException(status_code=400, detail="دور غير صالح")
     
     result = await db.users.update_one(
         {"user_id": user_id},
-        {"$set": {"role": role}}
+        {"$set": {"role": role_data.role}}
     )
     
     if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="المستخدم غير موجود")
     
-    return {"message": "تم تحديث الدور بنجاح"}
+    return {"message": "تم تحديث الدور بنجاح", "new_role": role_data.role}
 
 app.include_router(api_router)
 
