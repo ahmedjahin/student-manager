@@ -247,6 +247,94 @@ function Users() {
           )}
         </CardContent>
       </Card>
+
+      {/* Edit Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="sm:max-w-[500px]" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تعديل بيانات المستخدم</DialogTitle>
+            <DialogDescription>
+              قم بتعديل بيانات المستخدم {editingUser?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditUser} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-name">الاسم</Label>
+              <Input
+                id="edit-name"
+                value={formData.name}
+                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                required
+                className="text-right"
+                data-testid="edit-user-name-input"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-email">البريد الإلكتروني</Label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => setFormData({...formData, email: e.target.value})}
+                required
+                className="text-right"
+                data-testid="edit-user-email-input"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-phone">رقم الجوال</Label>
+              <Input
+                id="edit-phone"
+                type="tel"
+                value={formData.phone}
+                onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                placeholder="+966500000000"
+                className="text-right"
+                data-testid="edit-user-phone-input"
+                dir="ltr"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-role">الدور</Label>
+              <Select 
+                value={formData.role} 
+                onValueChange={(value) => setFormData({...formData, role: value})}
+              >
+                <SelectTrigger className="text-right" data-testid="edit-user-role-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">مدير النظام</SelectItem>
+                  <SelectItem value="operator">مشغل النظام</SelectItem>
+                  <SelectItem value="counselor">موجه طلابي</SelectItem>
+                  <SelectItem value="principal">مدير المدرسة</SelectItem>
+                  <SelectItem value="parent">ولي أمر</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <DialogFooter>
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => setShowEditDialog(false)}
+              >
+                إلغاء
+              </Button>
+              <Button 
+                type="submit" 
+                className="bg-[#3B5998] hover:bg-[#2d4373]"
+                data-testid="submit-edit-user-btn"
+              >
+                حفظ التعديلات
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
