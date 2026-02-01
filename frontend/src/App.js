@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import Login from './pages/Login';
+import PhoneLogin from './pages/PhoneLogin';
 import Dashboard from './pages/Dashboard';
 import Students from './pages/Students';
 import Attendance from './pages/Attendance';
 import Reports from './pages/Reports';
 import Users from './pages/Users';
 import ParentDashboard from './pages/ParentDashboard';
+import ChangePassword from './pages/ChangePassword';
 import Layout from './components/Layout';
 import AuthCallback from './components/AuthCallback';
 import { Toaster } from './components/ui/sonner';
