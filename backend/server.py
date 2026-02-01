@@ -78,6 +78,8 @@ class AttendanceLog(BaseModel):
     punch_time: datetime
     punch_type: str  # CHECK_IN, CHECK_OUT
     method: str  # FINGERPRINT, FACE, CARD, MANUAL
+    is_late: bool = False  # True if checked in after 7:30 AM
+    late_by_minutes: int = 0  # Minutes late
     recorded_by: Optional[str] = None
     device_id: Optional[str] = None
     created_at: datetime
