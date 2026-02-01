@@ -358,7 +358,7 @@ async def get_attendance(
 
 @api_router.post("/attendance", response_model=AttendanceLog)
 async def create_attendance(attendance: AttendanceCreate, user: User = Depends(get_current_user)):
-    """Create attendance record"""
+    """Create attendance record with late detection"""
     await require_role(user, ["admin", "operator"])
     
     student = await db.students.find_one({"student_id": attendance.student_id}, {"_id": 0})
@@ -366,33 +366,56 @@ async def create_attendance(attendance: AttendanceCreate, user: User = Depends(g
         raise HTTPException(status_code=404, detail="الطالب غير موجود")
     
     log_id = f"LOG{uuid.uuid4().hex[:8].upper()}"
+    punch_time = datetime.now(timezone.utc)
+    
+    # Calculate if late (after 7:30 AM)
+    is_late = False
+    late_by_minutes = 0
+    
+    if attendance.punch_type == "CHECK_IN":
+        # Get local time for school (assuming Saudi Arabia timezone UTC+3)
+        local_time = punch_time + timedelta(hours=3)
+        school_start_time = local_time.replace(hour=7, minute=30, second=0, microsecond=0)
+        
+        if local_time > school_start_time:
+            is_late = True
+            time_diff = local_time - school_start_time
+            late_by_minutes = int(time_diff.total_seconds() / 60)
+    
     log_doc = {
         "log_id": log_id,
         "student_id": attendance.student_id,
         "student_name": student["name"],
-        "punch_time": datetime.now(timezone.utc),
+        "punch_time": punch_time,
         "punch_type": attendance.punch_type,
         "method": attendance.method,
+        "is_late": is_late,
+        "late_by_minutes": late_by_minutes,
         "recorded_by": user.user_id,
         "device_id": attendance.device_id,
-        "created_at": datetime.now(timezone.utc)
+        "created_at": punch_time
     }
     
     await db.attendance_logs.insert_one(log_doc)
     
-    # Mock WhatsApp notification
+    # Send notification
     if attendance.punch_type == "CHECK_IN":
-        message = f"مرحباً {student['parent_name']}، تم تسجيل حضور الطالب {student['name']} في {datetime.now(timezone.utc).strftime('%H:%M')}"
+        if is_late:
+            message = f"مرحباً {student['parent_name']}، تم تسجيل حضور الطالب {student['name']} متأخراً بـ {late_by_minutes} دقيقة (الوقت: {local_time.strftime('%H:%M')})"
+        else:
+            message = f"مرحباً {student['parent_name']}، تم تسجيل حضور الطالب {student['name']} في الوقت المحدد (الوقت: {local_time.strftime('%H:%M')})"
     else:
-        message = f"مرحباً {student['parent_name']}، تم تسجيل انصراف الطالب {student['name']} في {datetime.now(timezone.utc).strftime('%H:%M')}"
+        local_time = punch_time + timedelta(hours=3)
+        message = f"مرحباً {student['parent_name']}، تم تسجيل انصراف الطالب {student['name']} في {local_time.strftime('%H:%M')}"
     
     notification_doc = {
         "notification_id": f"NOT{uuid.uuid4().hex[:8].upper()}",
         "student_id": attendance.student_id,
         "parent_phone": student["parent_phone"],
         "message": message,
+        "type": "late" if is_late else "on_time" if attendance.punch_type == "CHECK_IN" else "checkout",
         "status": "pending",
-        "created_at": datetime.now(timezone.utc)
+        "created_at": punch_time
     }
     await db.notifications.insert_one(notification_doc)
     
