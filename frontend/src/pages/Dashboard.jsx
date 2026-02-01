@@ -62,10 +62,17 @@ function Dashboard() {
       testid: 'absent-today-card'
     },
     {
+      title: 'المتأخرين اليوم',
+      value: stats?.late_today || 0,
+      icon: Clock,
+      color: 'bg-amber-500',
+      testid: 'late-today-card'
+    },
+    {
       title: 'نسبة الحضور',
       value: `${stats?.attendance_rate || 0}%`,
       icon: TrendingUp,
-      color: 'bg-amber-500',
+      color: 'bg-purple-500',
       testid: 'attendance-rate-card'
     }
   ];
