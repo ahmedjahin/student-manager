@@ -33,7 +33,7 @@ async def root():
 
 # Constants
 SESSION_EXPIRY_DAYS = 7
-EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
+EMERGENT_AUTH_URL = os.environ.get('EMERGENT_AUTH_URL', 'https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data')
 
 # Models
 class UserRole(BaseModel):
