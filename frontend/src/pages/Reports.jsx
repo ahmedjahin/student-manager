@@ -13,6 +13,10 @@ function Reports() {
   const [loading, setLoading] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [selectedGrade, setSelectedGrade] = useState('');
+  const [selectedSection, setSelectedSection] = useState('');
+  const [grades, setGrades] = useState([]);
+  const [sections, setSections] = useState([]);
 
   useEffect(() => {
     const today = new Date();
