@@ -402,52 +402,103 @@ async def get_attendance_report(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     grade: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
     user: User = Depends(get_current_user)
 ):
-    """Get attendance report"""
-    query = {}
+    """Get attendance report using optimized aggregation"""
+    
+    # Calculate total days
+    if start_date and end_date:
+        start = datetime.fromisoformat(start_date)
+        end = datetime.fromisoformat(end_date)
+        total_days = (end - start).days + 1
+    else:
+        total_days = 30
+    
+    # Build match stage for attendance logs
+    match_stage = {}
     if start_date or end_date:
-        query["punch_time"] = {}
+        match_stage["punch_time"] = {}
         if start_date:
-            query["punch_time"]["$gte"] = datetime.fromisoformat(start_date)
+            match_stage["punch_time"]["$gte"] = datetime.fromisoformat(start_date)
         if end_date:
-            query["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
+            match_stage["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
     
-    logs = await db.attendance_logs.find(query, {"_id": 0}).to_list(10000)
-    students_query = {"grade": grade} if grade else {}
-    students = await db.students.find(students_query, {"_id": 0}).to_list(1000)
+    # Build student match
+    student_match = {"is_active": True}
+    if grade:
+        student_match["grade"] = grade
     
-    # Calculate statistics
-    report = []
-    for student in students:
-        student_logs = [log for log in logs if log["student_id"] == student["student_id"]]
-        present_days = len(set([log["punch_time"].date() for log in student_logs if log["punch_type"] == "CHECK_IN"]))
-        
-        # Calculate total days between start and end date
-        if start_date and end_date:
-            start = datetime.fromisoformat(start_date)
-            end = datetime.fromisoformat(end_date)
-            total_days = (end - start).days + 1
-        else:
-            total_days = 30  # Default to 30 days
-        
-        absent_days = total_days - present_days
-        attendance_rate = (present_days / total_days * 100) if total_days > 0 else 0
-        
-        last_log = max(student_logs, key=lambda x: x["punch_time"]) if student_logs else None
-        
-        report.append({
-            "student_id": student["student_id"],
-            "student_name": student["name"],
-            "grade": student["grade"],
-            "section": student["section"],
-            "total_days": total_days,
-            "present_days": present_days,
-            "absent_days": absent_days,
-            "attendance_rate": round(attendance_rate, 2),
-            "last_attendance": last_log["punch_time"] if last_log else None
-        })
+    # Aggregation pipeline to calculate attendance stats
+    pipeline = [
+        {"$match": student_match},
+        {
+            "$lookup": {
+                "from": "attendance_logs",
+                "let": {"student_id": "$student_id"},
+                "pipeline": [
+                    {
+                        "$match": {
+                            "$expr": {"$eq": ["$student_id", "$$student_id"]},
+                            **({
+                                "punch_time": match_stage["punch_time"]
+                            } if "punch_time" in match_stage else {}),
+                            "punch_type": "CHECK_IN"
+                        }
+                    },
+                    {
+                        "$group": {
+                            "_id": {
+                                "$dateToString": {
+                                    "format": "%Y-%m-%d",
+                                    "date": "$punch_time"
+                                }
+                            }
+                        }
+                    },
+                    {"$count": "days"}
+                ],
+                "as": "attendance_days"
+            }
+        },
+        {
+            "$project": {
+                "_id": 0,
+                "student_id": 1,
+                "student_name": "$name",
+                "grade": 1,
+                "section": 1,
+                "present_days": {
+                    "$ifNull": [
+                        {"$arrayElemAt": ["$attendance_days.days", 0]},
+                        0
+                    ]
+                }
+            }
+        },
+        {
+            "$addFields": {
+                "total_days": total_days,
+                "absent_days": {"$subtract": [total_days, "$present_days"]},
+                "attendance_rate": {
+                    "$round": [
+                        {
+                            "$multiply": [
+                                {"$divide": ["$present_days", total_days]},
+                                100
+                            ]
+                        },
+                        2
+                    ]
+                }
+            }
+        },
+        {"$skip": skip},
+        {"$limit": limit}
+    ]
     
+    report = await db.students.aggregate(pipeline).to_list(limit)
     return report
 
 @api_router.get("/reports/student/{student_id}")
