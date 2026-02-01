@@ -891,6 +891,62 @@ async def get_student_absent_days(
         "absent_dates": [str(date) for date in absent_dates]
     }
 
+@api_router.put("/users/{user_id}")
+async def update_user(
+    user_id: str,
+    user_data: UpdateUserRequest,
+    current_user: User = Depends(get_current_user)
+):
+    """Update user details"""
+    await require_role(current_user, ["admin"])
+    
+    # Build update dict with only provided fields
+    update_dict = {}
+    if user_data.name:
+        update_dict["name"] = user_data.name
+    if user_data.email:
+        update_dict["email"] = user_data.email
+    if user_data.phone:
+        update_dict["phone"] = user_data.phone
+    if user_data.role:
+        allowed_roles = ["admin", "operator", "counselor", "principal", "parent"]
+        if user_data.role not in allowed_roles:
+            raise HTTPException(status_code=400, detail="دور غير صالح")
+        update_dict["role"] = user_data.role
+    
+    if not update_dict:
+        raise HTTPException(status_code=400, detail="لا توجد بيانات للتحديث")
+    
+    result = await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": update_dict}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+    
+    updated_user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"message": "تم تحديث المستخدم بنجاح", "user": updated_user}
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(user_id: str, current_user: User = Depends(get_current_user)):
+    """Delete user"""
+    await require_role(current_user, ["admin"])
+    
+    # Prevent deleting self
+    if user_id == current_user.user_id:
+        raise HTTPException(status_code=400, detail="لا يمكنك حذف حسابك الخاص")
+    
+    result = await db.users.delete_one({"user_id": user_id})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+    
+    # Delete user sessions
+    await db.user_sessions.delete_many({"user_id": user_id})
+    
+    return {"message": "تم حذف المستخدم بنجاح"}
+
 @api_router.put("/users/{user_id}/role")
 async def update_user_role(
     user_id: str, 
