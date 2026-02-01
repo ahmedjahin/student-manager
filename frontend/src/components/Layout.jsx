@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, GraduationCap, Fingerprint, FileBarChart, Users, LogOut, Menu, X, Settings, Bell } from 'lucide-react';
+import { LayoutDashboard, GraduationCap, Fingerprint, FileBarChart, Users, LogOut, Menu, X, Settings, Bell, KeyRound } from 'lucide-react';
 import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { toast } from 'sonner';
