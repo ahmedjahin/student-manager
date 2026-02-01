@@ -336,9 +336,11 @@ async def get_attendance(
     student_id: Optional[str] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 100,
     user: User = Depends(get_current_user)
 ):
-    """Get attendance logs"""
+    """Get attendance logs with pagination"""
     query = {}
     if student_id:
         query["student_id"] = student_id
@@ -349,7 +351,7 @@ async def get_attendance(
         if end_date:
             query["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
     
-    logs = await db.attendance_logs.find(query, {"_id": 0}).sort("punch_time", -1).to_list(1000)
+    logs = await db.attendance_logs.find(query, {"_id": 0}).sort("punch_time", -1).skip(skip).limit(limit).to_list(limit)
     return logs
 
 @api_router.post("/attendance", response_model=AttendanceLog)
