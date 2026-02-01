@@ -624,6 +624,119 @@ async def get_users(user: User = Depends(get_current_user)):
 class UpdateRoleRequest(BaseModel):
     role: str
 
+class ParentStudentLink(BaseModel):
+    student_id: str
+    parent_phone: str
+
+# Parent endpoints
+@api_router.get("/parent/students")
+async def get_parent_students(parent_phone: str, user: User = Depends(get_current_user)):
+    """Get students linked to parent phone number"""
+    students = await db.students.find({"parent_phone": parent_phone}, {"_id": 0}).to_list(100)
+    return students
+
+@api_router.get("/parent/student/{student_id}/attendance")
+async def get_student_attendance_for_parent(
+    student_id: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: User = Depends(get_current_user)
+):
+    """Get student attendance history for parents"""
+    student = await db.students.find_one({"student_id": student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    # Build query
+    query = {"student_id": student_id}
+    if start_date or end_date:
+        query["punch_time"] = {}
+        if start_date:
+            query["punch_time"]["$gte"] = datetime.fromisoformat(start_date)
+        if end_date:
+            query["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
+    
+    logs = await db.attendance_logs.find(query, {"_id": 0}).sort("punch_time", -1).limit(100).to_list(100)
+    
+    # Calculate stats
+    total_days = 30
+    if start_date and end_date:
+        start = datetime.fromisoformat(start_date)
+        end = datetime.fromisoformat(end_date)
+        total_days = (end - start).days + 1
+    
+    present_days = len(set([log["punch_time"].date() for log in logs if log["punch_type"] == "CHECK_IN"]))
+    absent_days = total_days - present_days
+    late_days = len([log for log in logs if log.get("is_late", False)])
+    
+    return {
+        "student": student,
+        "attendance_logs": logs,
+        "stats": {
+            "total_days": total_days,
+            "present_days": present_days,
+            "absent_days": absent_days,
+            "late_days": late_days,
+            "attendance_rate": round((present_days / total_days * 100) if total_days > 0 else 0, 2)
+        }
+    }
+
+@api_router.get("/parent/student/{student_id}/absent-days")
+async def get_student_absent_days(
+    student_id: str,
+    month: Optional[int] = None,
+    year: Optional[int] = None,
+    user: User = Depends(get_current_user)
+):
+    """Get list of absent days for a student"""
+    student = await db.students.find_one({"student_id": student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    # Default to current month
+    now = datetime.now(timezone.utc)
+    target_month = month or now.month
+    target_year = year or now.year
+    
+    # Get first and last day of month
+    first_day = datetime(target_year, target_month, 1, tzinfo=timezone.utc)
+    if target_month == 12:
+        last_day = datetime(target_year + 1, 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
+    else:
+        last_day = datetime(target_year, target_month + 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
+    
+    # Get all check-in logs for the month
+    logs = await db.attendance_logs.find({
+        "student_id": student_id,
+        "punch_type": "CHECK_IN",
+        "punch_time": {"$gte": first_day, "$lte": last_day}
+    }, {"_id": 0}).to_list(100)
+    
+    # Get unique dates with attendance
+    present_dates = set([log["punch_time"].date() for log in logs])
+    
+    # Generate all school days (assuming Monday-Thursday, Saturday-Sunday are school days in Saudi)
+    all_days = []
+    current = first_day.date()
+    while current <= last_day.date():
+        # Skip Fridays (weekday 4)
+        if current.weekday() != 4:
+            all_days.append(current)
+        current += timedelta(days=1)
+    
+    # Find absent days
+    absent_dates = [day for day in all_days if day not in present_dates]
+    
+    return {
+        "student": student,
+        "month": target_month,
+        "year": target_year,
+        "total_school_days": len(all_days),
+        "present_days": len(present_dates),
+        "absent_days": len(absent_dates),
+        "absent_dates": [str(date) for date in absent_dates]
+    }
+
 @api_router.put("/users/{user_id}/role")
 async def update_user_role(
     user_id: str, 
