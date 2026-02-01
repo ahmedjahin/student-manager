@@ -769,6 +769,12 @@ async def get_users(user: User = Depends(get_current_user)):
     users = await db.users.find({}, {"_id": 0}).to_list(100)
     return users
 
+class UpdateUserRequest(BaseModel):
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    role: Optional[str] = None
+
 class UpdateRoleRequest(BaseModel):
     role: str
 
