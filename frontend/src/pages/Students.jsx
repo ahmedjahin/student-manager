@@ -77,6 +77,71 @@ function Students() {
     }
   };
 
+  const handleEditStudent = async (e) => {
+    e.preventDefault();
+    
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/students/${editingStudent.student_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(formData)
+      });
+
+      if (!response.ok) throw new Error('Failed to update student');
+
+      toast.success('تم تحديث بيانات الطالب بنجاح');
+      setShowEditDialog(false);
+      setEditingStudent(null);
+      setFormData({
+        name: '',
+        grade: '',
+        section: '',
+        parent_name: '',
+        parent_phone: '',
+        parent_email: ''
+      });
+      fetchStudents();
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error('فشل تحديث بيانات الطالب');
+    }
+  };
+
+  const handleDeleteStudent = async (studentId, studentName) => {
+    if (!window.confirm(`هل أنت متأكد من حذف الطالب ${studentName}؟`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/students/${studentId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+
+      if (!response.ok) throw new Error('Failed to delete student');
+
+      toast.success('تم حذف الطالب بنجاح');
+      fetchStudents();
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error('فشل حذف الطالب');
+    }
+  };
+
+  const openEditDialog = (student) => {
+    setEditingStudent(student);
+    setFormData({
+      name: student.name,
+      grade: student.grade,
+      section: student.section,
+      parent_name: student.parent_name,
+      parent_phone: student.parent_phone,
+      parent_email: student.parent_email || ''
+    });
+    setShowEditDialog(true);
+  };
+
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
