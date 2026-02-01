@@ -35,18 +35,25 @@ function Users() {
 
   const handleRoleChange = async (userId, newRole) => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/users/${userId}/role?role=${newRole}`, {
+      const response = await fetch(`${BACKEND_URL}/api/users/${userId}/role`, {
         method: 'PUT',
-        credentials: 'include'
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        credentials: 'include',
+        body: JSON.stringify({ role: newRole })
       });
 
-      if (!response.ok) throw new Error('Failed to update role');
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || 'Failed to update role');
+      }
 
       toast.success('تم تحديث الدور بنجاح');
       fetchUsers();
     } catch (error) {
       console.error('Error:', error);
-      toast.error('فشل تحديث الدور');
+      toast.error(error.message || 'فشل تحديث الدور');
     }
   };
 
