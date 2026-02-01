@@ -121,7 +121,18 @@ function Layout({ children, user }) {
               );
             })}
 
-            <div className="pt-4 border-t border-slate-200 mt-4">
+            <div className="pt-4 border-t border-slate-200 mt-4 space-y-2">
+              <Link to="/change-password">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start gap-3 text-slate-700 hover:bg-slate-100"
+                  data-testid="change-password-btn"
+                >
+                  <KeyRound className="h-5 w-5" />
+                  <span className="font-medium">تغيير كلمة المرور</span>
+                </Button>
+              </Link>
+              
               <Button
                 variant="ghost"
                 className="w-full justify-start gap-3 text-red-600 hover:bg-red-50 hover:text-red-700"
