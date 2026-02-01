@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Users as UsersIcon, Shield } from 'lucide-react';
+import { Users as UsersIcon, Shield, Edit2, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { toast } from 'sonner';
 
@@ -10,6 +13,14 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 function Users() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    role: ''
+  });
 
   useEffect(() => {
     fetchUsers();
@@ -30,6 +41,67 @@ function Users() {
       toast.error('فشل تحميل بيانات المستخدمين');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openEditDialog = (user) => {
+    setEditingUser(user);
+    setFormData({
+      name: user.name,
+      email: user.email,
+      phone: user.phone || '',
+      role: user.role
+    });
+    setShowEditDialog(true);
+  };
+
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/users/${editingUser.user_id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(formData)
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || 'Failed to update user');
+      }
+
+      toast.success('تم تحديث المستخدم بنجاح');
+      setShowEditDialog(false);
+      setEditingUser(null);
+      fetchUsers();
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error(error.message || 'فشل تحديث المستخدم');
+    }
+  };
+
+  const handleDeleteUser = async (userId, userName) => {
+    if (!window.confirm(`هل أنت متأكد من حذف المستخدم ${userName}؟`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/users/${userId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || 'Failed to delete user');
+      }
+
+      toast.success('تم حذف المستخدم بنجاح');
+      fetchUsers();
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error(error.message || 'فشل حذف المستخدم');
     }
   };
 
