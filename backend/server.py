@@ -173,6 +173,109 @@ async def require_role(user: User, allowed_roles: List[str]):
         raise HTTPException(status_code=403, detail="غير مصرح - صلاحيات غير كافية")
 
 # Auth endpoints
+@api_router.post("/auth/phone-login")
+async def phone_login(data: PhoneLoginRequest, response: Response):
+    """Login with phone number and password"""
+    # Find user by phone
+    user = await db.users.find_one({"phone": data.phone}, {"_id": 0})
+    
+    # If user doesn't exist, create parent account with default password
+    if not user:
+        # Check if this phone belongs to a parent
+        student = await db.students.find_one({"parent_phone": data.phone}, {"_id": 0})
+        if not student:
+            raise HTTPException(status_code=404, detail="رقم الهاتف غير مسجل في النظام")
+        
+        # Create parent account with default password
+        default_password = "Aa123456"
+        if data.password != default_password:
+            raise HTTPException(status_code=401, detail="كلمة المرور الافتراضية غير صحيحة. استخدم: Aa123456")
+        
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        new_user = {
+            "user_id": user_id,
+            "email": f"{data.phone}@parent.school",
+            "name": student["parent_name"],
+            "phone": data.phone,
+            "role": "parent",
+            "password_hash": hash_password(default_password),
+            "has_changed_password": False,
+            "created_at": datetime.now(timezone.utc)
+        }
+        await db.users.insert_one(new_user)
+        user = new_user
+    else:
+        # Verify password
+        if not user.get("password_hash"):
+            # First time login - set default password
+            default_password = "Aa123456"
+            if data.password != default_password:
+                raise HTTPException(status_code=401, detail="كلمة المرور الافتراضية غير صحيحة. استخدم: Aa123456")
+            
+            await db.users.update_one(
+                {"user_id": user["user_id"]},
+                {"$set": {
+                    "password_hash": hash_password(default_password),
+                    "has_changed_password": False
+                }}
+            )
+        else:
+            if not verify_password(data.password, user["password_hash"]):
+                raise HTTPException(status_code=401, detail="كلمة المرور غير صحيحة")
+    
+    # Create session
+    session_token = f"session_{uuid.uuid4().hex}"
+    session_doc = {
+        "user_id": user["user_id"],
+        "session_token": session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=SESSION_EXPIRY_DAYS),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.user_sessions.insert_one(session_doc)
+    
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+        max_age=SESSION_EXPIRY_DAYS * 24 * 60 * 60
+    )
+    
+    updated_user = await db.users.find_one({"user_id": user["user_id"]}, {"_id": 0})
+    return {
+        "user": updated_user,
+        "needs_password_change": not updated_user.get("has_changed_password", False)
+    }
+
+@api_router.post("/auth/change-password")
+async def change_password(data: ChangePasswordRequest, user: User = Depends(get_current_user)):
+    """Change user password"""
+    current_user = await db.users.find_one({"user_id": user.user_id}, {"_id": 0})
+    
+    if not current_user.get("password_hash"):
+        raise HTTPException(status_code=400, detail="لم يتم تعيين كلمة مرور")
+    
+    # Verify old password
+    if not verify_password(data.old_password, current_user["password_hash"]):
+        raise HTTPException(status_code=401, detail="كلمة المرور القديمة غير صحيحة")
+    
+    # Validate new password
+    if len(data.new_password) < 6:
+        raise HTTPException(status_code=400, detail="كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    
+    # Update password
+    await db.users.update_one(
+        {"user_id": user.user_id},
+        {"$set": {
+            "password_hash": hash_password(data.new_password),
+            "has_changed_password": True
+        }}
+    )
+    
+    return {"message": "تم تغيير كلمة المرور بنجاح"}
+
 @api_router.post("/auth/session")
 async def create_session(data: SessionData, response: Response):
     """Exchange session_id for user data and create session"""
