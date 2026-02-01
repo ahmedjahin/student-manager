@@ -228,9 +228,13 @@ async def logout(response: Response, user: User = Depends(get_current_user), ses
 
 # Student endpoints
 @api_router.get("/students", response_model=List[Student])
-async def get_students(user: User = Depends(get_current_user)):
-    """Get all students"""
-    students = await db.students.find({}, {"_id": 0}).to_list(1000)
+async def get_students(
+    skip: int = 0,
+    limit: int = 100,
+    user: User = Depends(get_current_user)
+):
+    """Get all students with pagination"""
+    students = await db.students.find({}, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
     return students
 
 @api_router.post("/students", response_model=Student)
