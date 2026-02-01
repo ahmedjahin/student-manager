@@ -343,6 +343,7 @@ function Students() {
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">الفصل</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">ولي الأمر</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">رقم الهاتف</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -354,6 +355,28 @@ function Students() {
                       <td className="px-4 py-3 text-sm text-slate-600">{student.section}</td>
                       <td className="px-4 py-3 text-sm text-slate-600">{student.parent_name}</td>
                       <td className="px-4 py-3 text-sm text-slate-600">{student.parent_phone}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openEditDialog(student)}
+                            className="text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                            data-testid={`edit-student-${index}`}
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteStudent(student.student_id, student.name)}
+                            className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                            data-testid={`delete-student-${index}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
