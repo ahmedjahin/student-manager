@@ -241,13 +241,22 @@ async def get_students(
 
 @api_router.post("/students", response_model=Student)
 async def create_student(student: StudentCreate, user: User = Depends(get_current_user)):
-    """Create new student"""
+    """Create new student with auto-generated ZK UID"""
     await require_role(user, ["admin", "operator"])
     
     student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
+    
+    # Auto-generate ZK UID (sequential number)
+    # Get highest existing UID
+    all_students = await db.students.find({}, {"_id": 0, "zk_uid": 1}).sort("zk_uid", -1).limit(1).to_list(1)
+    next_uid = 1
+    if all_students and all_students[0].get("zk_uid"):
+        next_uid = all_students[0]["zk_uid"] + 1
+    
     student_doc = {
         "student_id": student_id,
         **student.model_dump(),
+        "zk_uid": next_uid,
         "is_active": True,
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc)
