@@ -572,6 +572,13 @@ async def get_dashboard_stats(user: User = Depends(get_current_user)):
     result = await db.attendance_logs.aggregate(pipeline).to_list(1)
     present_today = result[0]["present_count"] if result else 0
     
+    # Count late students today
+    late_today = await db.attendance_logs.count_documents({
+        "punch_time": {"$gte": today_start, "$lt": today_end},
+        "punch_type": "CHECK_IN",
+        "is_late": True
+    })
+    
     absent_today = total_students - present_today
     attendance_rate = (present_today / total_students * 100) if total_students > 0 else 0
     
@@ -582,6 +589,7 @@ async def get_dashboard_stats(user: User = Depends(get_current_user)):
         "total_students": total_students,
         "present_today": present_today,
         "absent_today": absent_today,
+        "late_today": late_today,
         "attendance_rate": round(attendance_rate, 2),
         "recent_attendance": recent_logs
     }
