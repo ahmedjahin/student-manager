@@ -1,0 +1,136 @@
+{
+  "project_name": "School Attendance System (Nizam Al-Hudoor)",
+  "design_philosophy": {
+    "theme": "Light",
+    "style": "Professional Educational Dashboard",
+    "rtl_support": "MANDATORY - All layouts must be Right-to-Left",
+    "emotional_tone": "Trustworthy, Organized, Efficient, Welcoming"
+  },
+  "typography": {
+    "font_family_arabic": "Cairo, sans-serif",
+    "font_url": "https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&display=swap",
+    "headings": "font-bold text-primary tracking-tight",
+    "body": "font-normal text-foreground leading-relaxed",
+    "instructions": "Import the font in index.css and set it as the default font-family for the body."
+  },
+  "colors": {
+    "primary": {
+      "name": "Royal Blue",
+      "hex": "#3B5998",
+      "tailwind_class": "bg-[#3B5998] text-white hover:bg-[#2d4373]"
+    },
+    "secondary": {
+      "name": "Soft Blue Grey",
+      "hex": "#F1F5F9",
+      "tailwind_class": "bg-slate-100 text-slate-900"
+    },
+    "accent": {
+      "name": "Gold (for highlights)",
+      "hex": "#F59E0B",
+      "tailwind_class": "text-amber-500"
+    },
+    "semantic": {
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "danger": "#EF4444",
+      "info": "#3B82F6"
+    },
+    "background": {
+      "default": "#FFFFFF",
+      "subtle": "#F8FAFC"
+    }
+  },
+  "layout": {
+    "structure": "Sidebar Navigation (Right-aligned for RTL)",
+    "grid_system": "Bento Grid for Dashboard Overview",
+    "container_padding": "p-6 md:p-8 lg:p-10",
+    "card_style": "bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200",
+    "rtl_rules": [
+      "Set dir='rtl' on the root html element",
+      "Use 'mr-' instead of 'ml-' for spacing between icon and text",
+      "Ensure chevrons and arrows point correctly (left for back, right for forward in some contexts, but usually flipped automatically by browser if using standard icons, verify manually)",
+      "Sidebar must be on the RIGHT side of the screen"
+    ]
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#3B5998] hover:bg-[#2d4373] text-white rounded-lg px-6 py-2 font-medium shadow-sm transition-all active:scale-95",
+      "secondary": "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg px-6 py-2 font-medium transition-all",
+      "ghost": "text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg px-4 py-2 transition-all"
+    },
+    "cards": {
+      "dashboard_stat": "p-6 flex flex-col gap-2 items-start justify-between h-full",
+      "student_card": "flex items-center gap-4 p-4 border rounded-lg hover:bg-slate-50 cursor-pointer"
+    },
+    "inputs": {
+      "default": "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5998] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-right"
+    },
+    "tables": {
+      "style": "w-full caption-bottom text-sm text-right",
+      "header": "h-12 px-4 text-right align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+      "row": "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted"
+    }
+  },
+  "visual_enhancers": {
+    "shadows": "shadow-sm for cards, shadow-lg for dropdowns/modals",
+    "borders": "border-slate-200",
+    "radius": "rounded-lg (0.5rem) or rounded-xl (0.75rem)",
+    "glassmorphism": "Use sparingly on sticky headers: bg-white/80 backdrop-blur-md border-b border-slate-200/50"
+  },
+  "images": {
+    "login_background": {
+      "url": "https://images.unsplash.com/photo-1758611228434-7b5b697abd0a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBzY2hvb2wlMjBidWlsZGluZyUyMGV4dGVyaW9yfGVufDB8fHx8MTc2OTkzMzI2MHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Modern School Building at Twilight",
+      "usage": "Full screen background for Login page with overlay"
+    },
+    "student_avatar": {
+      "url": "https://images.unsplash.com/photo-1543689604-6fe8dbcd1f59?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDN8MHwxfHNlYXJjaHwxfHxzdHVkZW50JTIwcG9ydHJhaXQlMjBkaXZlcnNlfGVufDB8fHx8MTc2OTkzMzI2MXww&ixlib=rb-4.1.0&q=85",
+      "alt": "Student Portrait",
+      "usage": "Placeholder for student profiles"
+    },
+    "teacher_avatar": {
+      "url": "https://images.unsplash.com/photo-1758685734511-4f49ce9a382b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwyfHx0ZWFjaGVyJTIwcHJvZmVzc2lvbmFsJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzY5OTMzMjYyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Teacher/Principal Portrait",
+      "usage": "Placeholder for staff profiles"
+    },
+    "logo": {
+      "url": "https://customer-assets.emergentagent.com/job_student-attendance-54/artifacts/bbea3hfu_logo.png",
+      "alt": "School Logo",
+      "usage": "Header and Login page"
+    }
+  },
+  "icons": {
+    "library": "lucide-react",
+    "preferred_icons": {
+      "dashboard": "LayoutDashboard",
+      "students": "GraduationCap",
+      "attendance": "Fingerprint",
+      "reports": "FileBarChart",
+      "users": "Users",
+      "settings": "Settings",
+      "logout": "LogOut",
+      "notifications": "Bell",
+      "whatsapp": "MessageCircle"
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. SETUP RTL: In `index.html`, add `dir='rtl'` to the `<html>` tag. In `index.css`, import the 'Cairo' font.",
+    "2. THEME: Apply the Royal Blue (#3B5998) as the primary color in `tailwind.config.js`.",
+    "3. LAYOUT: Create a `Layout` component that includes a Sidebar (Right) and Topbar. The content area should be on the left.",
+    "4. DASHBOARD: Implement a Bento Grid layout for the main dashboard showing key stats (Total Students, Attendance Rate, etc.).",
+    "5. COMPONENTS: Use Shadcn/UI components but customize them for RTL (text-right, flex-row-reverse where needed).",
+    "6. MOCK DATA: Create realistic mock data for students and attendance to populate the dashboard.",
+    "7. ZKTECO: Since we cannot connect to a real device, mock the API integration service.",
+    "8. WHATSAPP: Mock the WhatsApp notification service.",
+    "9. EXCEL: Create a UI for Excel upload (drag and drop zone).",
+    "10. AUTH: Mock the Google Auth flow for the login page."
+  ],
+  "universal_guidelines": [
+    "Do not use gradients for the main background, keep it clean white/gray.",
+    "Ensure high contrast for text.",
+    "Use 'Cairo' font for everything.",
+    "All interactive elements must have `data-testid`.",
+    "Do not use 'Inter' font.",
+    "Make sure the sidebar is collapsible for mobile responsiveness."
+  ]
+}
