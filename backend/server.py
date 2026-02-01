@@ -249,6 +249,36 @@ async def phone_login(data: PhoneLoginRequest, response: Response):
         "needs_password_change": not updated_user.get("has_changed_password", False)
     }
 
+@api_router.post("/auth/create-first-admin")
+async def create_first_admin():
+    """Create first admin user - only works if no admin exists"""
+    # Check if any admin exists
+    admin_exists = await db.users.find_one({"role": "admin"}, {"_id": 0})
+    if admin_exists:
+        raise HTTPException(status_code=400, detail="يوجد مدير نظام بالفعل")
+    
+    # Create default admin account
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    admin_user = {
+        "user_id": user_id,
+        "email": "admin@school.local",
+        "name": "مدير النظام",
+        "phone": "+966500000000",
+        "role": "admin",
+        "password_hash": hash_password("Aa123456"),
+        "has_changed_password": False,
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.users.insert_one(admin_user)
+    
+    return {
+        "message": "تم إنشاء حساب مدير النظام بنجاح",
+        "email": "admin@school.local",
+        "phone": "+966500000000",
+        "password": "Aa123456",
+        "note": "يُرجى تغيير كلمة المرور فوراً"
+    }
+
 @api_router.post("/auth/change-password")
 async def change_password(data: ChangePasswordRequest, user: User = Depends(get_current_user)):
     """Change user password"""
