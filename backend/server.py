@@ -131,6 +131,14 @@ class NotificationLog(BaseModel):
     created_at: datetime
 
 # Helper functions
+def hash_password(password: str) -> str:
+    """Hash password using SHA256"""
+    return hashlib.sha256(password.encode()).hexdigest()
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    """Verify password against hash"""
+    return hash_password(plain_password) == hashed_password
+
 async def get_current_user(session_token: Optional[str] = Cookie(None), authorization: Optional[str] = None) -> User:
     """Get current user from session token (cookie or header)"""
     token = session_token
