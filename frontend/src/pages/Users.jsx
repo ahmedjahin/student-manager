@@ -187,17 +187,20 @@ function Users() {
                   className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200"
                   data-testid={`user-row-${index}`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-4 flex-1">
                     <div className="w-12 h-12 rounded-full bg-[#3B5998] text-white flex items-center justify-center font-bold text-lg">
                       {user.name?.charAt(0)}
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <p className="font-medium text-slate-900">{user.name}</p>
                       <p className="text-sm text-slate-600">{user.email}</p>
+                      {user.phone && (
+                        <p className="text-xs text-slate-500 mt-1">{user.phone}</p>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3">
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${getRoleColor(user.role)}`}>
                       {getRoleLabel(user.role)}
                     </span>
@@ -217,6 +220,26 @@ function Users() {
                         <SelectItem value="parent">ولي أمر</SelectItem>
                       </SelectContent>
                     </Select>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openEditDialog(user)}
+                      className="text-blue-600 hover:text-blue-800 hover:bg-blue-50"
+                      data-testid={`edit-user-${index}`}
+                    >
+                      <Edit2 className="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteUser(user.user_id, user.name)}
+                      className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                      data-testid={`delete-user-${index}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               ))}
