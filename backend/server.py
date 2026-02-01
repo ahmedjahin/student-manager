@@ -305,12 +305,14 @@ async def create_session(data: SessionData, response: Response):
             }}
         )
     else:
+        # New users get "parent" role by default
+        # Admin must change their role manually
         new_user = {
             "user_id": user_id,
             "email": email,
             "name": user_data.get("name"),
             "picture": user_data.get("picture"),
-            "role": "admin",  # First user is admin
+            "role": "parent",  # Default role for new users
             "created_at": datetime.now(timezone.utc)
         }
         await db.users.insert_one(new_user)
