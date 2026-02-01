@@ -1,15 +1,19 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, UploadFile, File, Response, Cookie, Query
+from fastapi.responses import JSONResponse, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field, EmailStr, ConfigDict, field_validator
+from typing import List, Optional, Dict, Any
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
 import os
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
 import uuid
-from datetime import datetime, timezone
-
+import httpx
+import pandas as pd
+import io
+from bson import ObjectId
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,54 +23,521 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Constants
+SESSION_EXPIRY_DAYS = 7
+EMERGENT_AUTH_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+# Models
+class UserRole(BaseModel):
+    name: str  # admin, operator, counselor, principal, parent
+
+class User(BaseModel):
+    user_id: str
+    email: EmailStr
+    name: str
+    picture: Optional[str] = None
+    role: str = "operator"  # admin, operator, counselor, principal, parent
+    created_at: datetime
+
+class SessionData(BaseModel):
+    session_id: str
+
+class Student(BaseModel):
+    student_id: str
+    name: str
+    grade: str
+    section: str
+    parent_name: str
+    parent_phone: str
+    parent_email: Optional[EmailStr] = None
+    zk_uid: Optional[int] = None
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime
+
+class StudentCreate(BaseModel):
+    name: str
+    grade: str
+    section: str
+    parent_name: str
+    parent_phone: str
+    parent_email: Optional[EmailStr] = None
+
+class AttendanceLog(BaseModel):
+    log_id: str
+    student_id: str
+    student_name: str
+    punch_time: datetime
+    punch_type: str  # CHECK_IN, CHECK_OUT
+    method: str  # FINGERPRINT, FACE, CARD, MANUAL
+    recorded_by: Optional[str] = None
+    device_id: Optional[str] = None
+    created_at: datetime
+
+class AttendanceCreate(BaseModel):
+    student_id: str
+    punch_type: str
+    method: str = "MANUAL"
+    device_id: Optional[str] = None
+
+class DeviceConfig(BaseModel):
+    device_id: str
+    device_name: str
+    device_ip: str
+    device_type: str = "ZKTeco uFace 800"
+    is_active: bool = True
+    created_at: datetime
+
+class AttendanceReport(BaseModel):
+    student_id: str
+    student_name: str
+    grade: str
+    section: str
+    total_days: int
+    present_days: int
+    absent_days: int
+    attendance_rate: float
+    last_attendance: Optional[datetime] = None
+
+class NotificationLog(BaseModel):
+    notification_id: str
+    student_id: str
+    parent_phone: str
+    message: str
+    status: str  # sent, failed, pending
+    sent_at: Optional[datetime] = None
+    created_at: datetime
+
+# Helper functions
+async def get_current_user(session_token: Optional[str] = Cookie(None), authorization: Optional[str] = None) -> User:
+    """Get current user from session token (cookie or header)"""
+    token = session_token
+    if not token and authorization:
+        if authorization.startswith("Bearer "):
+            token = authorization.replace("Bearer ", "")
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+    if not token:
+        raise HTTPException(status_code=401, detail="غير مصرح - لم يتم العثور على رمز الجلسة")
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=401, detail="جلسة غير صالحة")
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    expires_at = session["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=401, detail="انتهت صلاحية الجلسة")
+    
+    user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+    
+    return User(**user)
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+async def require_role(user: User, allowed_roles: List[str]):
+    """Check if user has required role"""
+    if user.role not in allowed_roles:
+        raise HTTPException(status_code=403, detail="غير مصرح - صلاحيات غير كافية")
 
-# Include the router in the main app
+# Auth endpoints
+@api_router.post("/auth/session")
+async def create_session(data: SessionData, response: Response):
+    """Exchange session_id for user data and create session"""
+    try:
+        async with httpx.AsyncClient() as client:
+            headers = {"X-Session-ID": data.session_id}
+            auth_response = await client.get(EMERGENT_AUTH_URL, headers=headers, timeout=10.0)
+            
+            if auth_response.status_code != 200:
+                raise HTTPException(status_code=401, detail="فشل التحقق من الجلسة")
+            
+            user_data = auth_response.json()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"خطأ في الاتصال بخدمة المصادقة: {str(e)}")
+    
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    email = user_data.get("email")
+    
+    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing_user:
+        user_id = existing_user["user_id"]
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {
+                "name": user_data.get("name"),
+                "picture": user_data.get("picture")
+            }}
+        )
+    else:
+        new_user = {
+            "user_id": user_id,
+            "email": email,
+            "name": user_data.get("name"),
+            "picture": user_data.get("picture"),
+            "role": "admin",  # First user is admin
+            "created_at": datetime.now(timezone.utc)
+        }
+        await db.users.insert_one(new_user)
+    
+    session_token = user_data.get("session_token") or f"session_{uuid.uuid4().hex}"
+    session_doc = {
+        "user_id": user_id,
+        "session_token": session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=SESSION_EXPIRY_DAYS),
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.user_sessions.insert_one(session_doc)
+    
+    response.set_cookie(
+        key="session_token",
+        value=session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        path="/",
+        max_age=SESSION_EXPIRY_DAYS * 24 * 60 * 60
+    )
+    
+    user = await db.users.find_one({"user_id": user_id}, {"_id": 0})
+    return {"user": user}
+
+@api_router.get("/auth/me")
+async def get_me(user: User = Depends(get_current_user)):
+    """Get current user info"""
+    return user
+
+@api_router.post("/auth/logout")
+async def logout(response: Response, user: User = Depends(get_current_user), session_token: Optional[str] = Cookie(None)):
+    """Logout and clear session"""
+    if session_token:
+        await db.user_sessions.delete_one({"session_token": session_token})
+    
+    response.delete_cookie(key="session_token", path="/")
+    return {"message": "تم تسجيل الخروج بنجاح"}
+
+# Student endpoints
+@api_router.get("/students", response_model=List[Student])
+async def get_students(user: User = Depends(get_current_user)):
+    """Get all students"""
+    students = await db.students.find({}, {"_id": 0}).to_list(1000)
+    return students
+
+@api_router.post("/students", response_model=Student)
+async def create_student(student: StudentCreate, user: User = Depends(get_current_user)):
+    """Create new student"""
+    await require_role(user, ["admin", "operator"])
+    
+    student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
+    student_doc = {
+        "student_id": student_id,
+        **student.model_dump(),
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc),
+        "updated_at": datetime.now(timezone.utc)
+    }
+    
+    await db.students.insert_one(student_doc)
+    return Student(**student_doc)
+
+@api_router.post("/students/upload")
+async def upload_students(file: UploadFile = File(...), user: User = Depends(get_current_user)):
+    """Upload students from Excel file"""
+    await require_role(user, ["admin", "operator"])
+    
+    if not file.filename.endswith(('.xlsx', '.xls')):
+        raise HTTPException(status_code=400, detail="يجب أن يكون الملف من نوع Excel")
+    
+    try:
+        contents = await file.read()
+        df = pd.read_excel(io.BytesIO(contents))
+        
+        required_columns = ['name', 'grade', 'section', 'parent_name', 'parent_phone']
+        if not all(col in df.columns for col in required_columns):
+            raise HTTPException(status_code=400, detail=f"الملف يجب أن يحتوي على الأعمدة: {', '.join(required_columns)}")
+        
+        students_added = 0
+        for _, row in df.iterrows():
+            student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
+            student_doc = {
+                "student_id": student_id,
+                "name": str(row['name']),
+                "grade": str(row['grade']),
+                "section": str(row['section']),
+                "parent_name": str(row['parent_name']),
+                "parent_phone": str(row['parent_phone']),
+                "parent_email": str(row.get('parent_email', '')),
+                "is_active": True,
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc)
+            }
+            await db.students.insert_one(student_doc)
+            students_added += 1
+        
+        return {"message": f"تم إضافة {students_added} طالب بنجاح"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"خطأ في معالجة الملف: {str(e)}")
+
+@api_router.get("/students/{student_id}", response_model=Student)
+async def get_student(student_id: str, user: User = Depends(get_current_user)):
+    """Get student by ID"""
+    student = await db.students.find_one({"student_id": student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    return Student(**student)
+
+@api_router.put("/students/{student_id}", response_model=Student)
+async def update_student(student_id: str, student: StudentCreate, user: User = Depends(get_current_user)):
+    """Update student"""
+    await require_role(user, ["admin", "operator"])
+    
+    result = await db.students.update_one(
+        {"student_id": student_id},
+        {"$set": {
+            **student.model_dump(),
+            "updated_at": datetime.now(timezone.utc)
+        }}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    updated_student = await db.students.find_one({"student_id": student_id}, {"_id": 0})
+    return Student(**updated_student)
+
+@api_router.delete("/students/{student_id}")
+async def delete_student(student_id: str, user: User = Depends(get_current_user)):
+    """Delete student"""
+    await require_role(user, ["admin"])
+    
+    result = await db.students.delete_one({"student_id": student_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    return {"message": "تم حذف الطالب بنجاح"}
+
+# Attendance endpoints
+@api_router.get("/attendance", response_model=List[AttendanceLog])
+async def get_attendance(
+    student_id: Optional[str] = None,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    user: User = Depends(get_current_user)
+):
+    """Get attendance logs"""
+    query = {}
+    if student_id:
+        query["student_id"] = student_id
+    if start_date or end_date:
+        query["punch_time"] = {}
+        if start_date:
+            query["punch_time"]["$gte"] = datetime.fromisoformat(start_date)
+        if end_date:
+            query["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
+    
+    logs = await db.attendance_logs.find(query, {"_id": 0}).sort("punch_time", -1).to_list(1000)
+    return logs
+
+@api_router.post("/attendance", response_model=AttendanceLog)
+async def create_attendance(attendance: AttendanceCreate, user: User = Depends(get_current_user)):
+    """Create attendance record"""
+    await require_role(user, ["admin", "operator"])
+    
+    student = await db.students.find_one({"student_id": attendance.student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    log_id = f"LOG{uuid.uuid4().hex[:8].upper()}"
+    log_doc = {
+        "log_id": log_id,
+        "student_id": attendance.student_id,
+        "student_name": student["name"],
+        "punch_time": datetime.now(timezone.utc),
+        "punch_type": attendance.punch_type,
+        "method": attendance.method,
+        "recorded_by": user.user_id,
+        "device_id": attendance.device_id,
+        "created_at": datetime.now(timezone.utc)
+    }
+    
+    await db.attendance_logs.insert_one(log_doc)
+    
+    # Mock WhatsApp notification
+    if attendance.punch_type == "CHECK_IN":
+        message = f"مرحباً {student['parent_name']}، تم تسجيل حضور الطالب {student['name']} في {datetime.now(timezone.utc).strftime('%H:%M')}"
+    else:
+        message = f"مرحباً {student['parent_name']}، تم تسجيل انصراف الطالب {student['name']} في {datetime.now(timezone.utc).strftime('%H:%M')}"
+    
+    notification_doc = {
+        "notification_id": f"NOT{uuid.uuid4().hex[:8].upper()}",
+        "student_id": attendance.student_id,
+        "parent_phone": student["parent_phone"],
+        "message": message,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc)
+    }
+    await db.notifications.insert_one(notification_doc)
+    
+    return AttendanceLog(**log_doc)
+
+# Reports endpoints
+@api_router.get("/reports/attendance")
+async def get_attendance_report(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    grade: Optional[str] = None,
+    user: User = Depends(get_current_user)
+):
+    """Get attendance report"""
+    query = {}
+    if start_date or end_date:
+        query["punch_time"] = {}
+        if start_date:
+            query["punch_time"]["$gte"] = datetime.fromisoformat(start_date)
+        if end_date:
+            query["punch_time"]["$lte"] = datetime.fromisoformat(end_date)
+    
+    logs = await db.attendance_logs.find(query, {"_id": 0}).to_list(10000)
+    students_query = {"grade": grade} if grade else {}
+    students = await db.students.find(students_query, {"_id": 0}).to_list(1000)
+    
+    # Calculate statistics
+    report = []
+    for student in students:
+        student_logs = [log for log in logs if log["student_id"] == student["student_id"]]
+        present_days = len(set([log["punch_time"].date() for log in student_logs if log["punch_type"] == "CHECK_IN"]))
+        
+        # Calculate total days between start and end date
+        if start_date and end_date:
+            start = datetime.fromisoformat(start_date)
+            end = datetime.fromisoformat(end_date)
+            total_days = (end - start).days + 1
+        else:
+            total_days = 30  # Default to 30 days
+        
+        absent_days = total_days - present_days
+        attendance_rate = (present_days / total_days * 100) if total_days > 0 else 0
+        
+        last_log = max(student_logs, key=lambda x: x["punch_time"]) if student_logs else None
+        
+        report.append({
+            "student_id": student["student_id"],
+            "student_name": student["name"],
+            "grade": student["grade"],
+            "section": student["section"],
+            "total_days": total_days,
+            "present_days": present_days,
+            "absent_days": absent_days,
+            "attendance_rate": round(attendance_rate, 2),
+            "last_attendance": last_log["punch_time"] if last_log else None
+        })
+    
+    return report
+
+@api_router.get("/reports/student/{student_id}")
+async def get_student_report(student_id: str, user: User = Depends(get_current_user)):
+    """Get individual student report"""
+    student = await db.students.find_one({"student_id": student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="الطالب غير موجود")
+    
+    logs = await db.attendance_logs.find({"student_id": student_id}, {"_id": 0}).sort("punch_time", -1).to_list(1000)
+    
+    return {
+        "student": student,
+        "attendance_logs": logs,
+        "total_records": len(logs)
+    }
+
+# Dashboard stats
+@api_router.get("/stats/dashboard")
+async def get_dashboard_stats(user: User = Depends(get_current_user)):
+    """Get dashboard statistics"""
+    total_students = await db.students.count_documents({"is_active": True})
+    
+    # Today's attendance
+    today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    today_end = today_start + timedelta(days=1)
+    
+    today_logs = await db.attendance_logs.find({
+        "punch_time": {"$gte": today_start, "$lt": today_end},
+        "punch_type": "CHECK_IN"
+    }, {"_id": 0}).to_list(10000)
+    
+    present_today = len(set([log["student_id"] for log in today_logs]))
+    absent_today = total_students - present_today
+    attendance_rate = (present_today / total_students * 100) if total_students > 0 else 0
+    
+    # Recent attendance
+    recent_logs = await db.attendance_logs.find({}, {"_id": 0}).sort("punch_time", -1).limit(10).to_list(10)
+    
+    return {
+        "total_students": total_students,
+        "present_today": present_today,
+        "absent_today": absent_today,
+        "attendance_rate": round(attendance_rate, 2),
+        "recent_attendance": recent_logs
+    }
+
+# Device management (mock)
+@api_router.get("/devices")
+async def get_devices(user: User = Depends(get_current_user)):
+    """Get all devices"""
+    devices = await db.devices.find({}, {"_id": 0}).to_list(100)
+    return devices
+
+@api_router.post("/devices/sync")
+async def sync_device(user: User = Depends(get_current_user)):
+    """Mock device sync - in real implementation, this would connect to ZKTeco device"""
+    await require_role(user, ["admin", "operator"])
+    
+    # Mock: Return success message
+    # In real implementation, this would use ZKTeco SDK to fetch data
+    return {
+        "message": "تم مزامنة البيانات بنجاح (وضع محاكاة)",
+        "records_synced": 0,
+        "note": "لربط جهاز البصمة الفعلي، يرجى توفير عنوان IP للجهاز"
+    }
+
+# Notifications
+@api_router.get("/notifications")
+async def get_notifications(user: User = Depends(get_current_user)):
+    """Get notification logs"""
+    notifications = await db.notifications.find({}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
+    return notifications
+
+# Users management
+@api_router.get("/users")
+async def get_users(user: User = Depends(get_current_user)):
+    """Get all users"""
+    await require_role(user, ["admin"])
+    users = await db.users.find({}, {"_id": 0}).to_list(100)
+    return users
+
+@api_router.put("/users/{user_id}/role")
+async def update_user_role(user_id: str, role: str, current_user: User = Depends(get_current_user)):
+    """Update user role"""
+    await require_role(current_user, ["admin"])
+    
+    allowed_roles = ["admin", "operator", "counselor", "principal", "parent"]
+    if role not in allowed_roles:
+        raise HTTPException(status_code=400, detail="دور غير صالح")
+    
+    result = await db.users.update_one(
+        {"user_id": user_id},
+        {"$set": {"role": role}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="المستخدم غير موجود")
+    
+    return {"message": "تم تحديث الدور بنجاح"}
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +548,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
