@@ -432,6 +432,7 @@ function Students() {
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">رقم الطالب</th>
+                    <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">كود البصمة</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">الاسم</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">الصف</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-slate-700">الفصل</th>
@@ -444,6 +445,11 @@ function Students() {
                   {filteredStudents.map((student, index) => (
                     <tr key={student.student_id} className="hover:bg-slate-50" data-testid={`student-row-${index}`}>
                       <td className="px-4 py-3 text-sm text-slate-900">{student.student_id}</td>
+                      <td className="px-4 py-3 text-sm">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                          {student.zk_uid || '-'}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-sm font-medium text-slate-900">{student.name}</td>
                       <td className="px-4 py-3 text-sm text-slate-600">{student.grade}</td>
                       <td className="px-4 py-3 text-sm text-slate-600">{student.section}</td>
