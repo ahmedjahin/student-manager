@@ -267,7 +267,7 @@ async def create_student(student: StudentCreate, user: User = Depends(get_curren
 
 @api_router.post("/students/upload")
 async def upload_students(file: UploadFile = File(...), user: User = Depends(get_current_user)):
-    """Upload students from Excel file"""
+    """Upload students from Excel file with auto-generated ZK UIDs"""
     await require_role(user, ["admin", "operator"])
     
     if not file.filename.endswith(('.xlsx', '.xls')):
@@ -281,6 +281,12 @@ async def upload_students(file: UploadFile = File(...), user: User = Depends(get
         if not all(col in df.columns for col in required_columns):
             raise HTTPException(status_code=400, detail=f"الملف يجب أن يحتوي على الأعمدة: {', '.join(required_columns)}")
         
+        # Get highest existing UID
+        all_students = await db.students.find({}, {"_id": 0, "zk_uid": 1}).sort("zk_uid", -1).limit(1).to_list(1)
+        next_uid = 1
+        if all_students and all_students[0].get("zk_uid"):
+            next_uid = all_students[0]["zk_uid"] + 1
+        
         students_added = 0
         for _, row in df.iterrows():
             student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
@@ -292,12 +298,14 @@ async def upload_students(file: UploadFile = File(...), user: User = Depends(get
                 "parent_name": str(row['parent_name']),
                 "parent_phone": str(row['parent_phone']),
                 "parent_email": str(row.get('parent_email', '')),
+                "zk_uid": next_uid,
                 "is_active": True,
                 "created_at": datetime.now(timezone.utc),
                 "updated_at": datetime.now(timezone.utc)
             }
             await db.students.insert_one(student_doc)
             students_added += 1
+            next_uid += 1
         
         return {"message": f"تم إضافة {students_added} طالب بنجاح"}
     except Exception as e:
