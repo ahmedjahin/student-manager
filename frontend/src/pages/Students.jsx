@@ -302,6 +302,100 @@ function Students() {
               </form>
             </DialogContent>
           </Dialog>
+
+          {/* Edit Dialog */}
+          <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+            <DialogContent className="sm:max-w-[500px]" dir="rtl">
+              <DialogHeader>
+                <DialogTitle>تعديل بيانات الطالب</DialogTitle>
+                <DialogDescription>
+                  قم بتعديل بيانات الطالب {editingStudent?.name}
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleEditStudent} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-name">اسم الطالب</Label>
+                  <Input
+                    id="edit-name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                    required
+                    className="text-right"
+                    data-testid="edit-student-name-input"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-grade">الصف</Label>
+                    <Input
+                      id="edit-grade"
+                      value={formData.grade}
+                      onChange={(e) => setFormData({...formData, grade: e.target.value})}
+                      required
+                      className="text-right"
+                      data-testid="edit-grade-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-section">الفصل</Label>
+                    <Input
+                      id="edit-section"
+                      value={formData.section}
+                      onChange={(e) => setFormData({...formData, section: e.target.value})}
+                      required
+                      className="text-right"
+                      data-testid="edit-section-input"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-parent_name">اسم ولي الأمر</Label>
+                  <Input
+                    id="edit-parent_name"
+                    value={formData.parent_name}
+                    onChange={(e) => setFormData({...formData, parent_name: e.target.value})}
+                    required
+                    className="text-right"
+                    data-testid="edit-parent-name-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-parent_phone">رقم هاتف ولي الأمر</Label>
+                  <Input
+                    id="edit-parent_phone"
+                    value={formData.parent_phone}
+                    onChange={(e) => setFormData({...formData, parent_phone: e.target.value})}
+                    required
+                    className="text-right"
+                    data-testid="edit-parent-phone-input"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-parent_email">بريد ولي الأمر (اختياري)</Label>
+                  <Input
+                    id="edit-parent_email"
+                    type="email"
+                    value={formData.parent_email}
+                    onChange={(e) => setFormData({...formData, parent_email: e.target.value})}
+                    className="text-right"
+                    data-testid="edit-parent-email-input"
+                  />
+                </div>
+                <DialogFooter>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setShowEditDialog(false)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button type="submit" className="bg-[#3B5998] hover:bg-[#2d4373]" data-testid="submit-edit-student-btn">
+                    حفظ التعديلات
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
