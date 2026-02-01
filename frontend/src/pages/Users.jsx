@@ -1,0 +1,152 @@
+import React, { useState, useEffect } from 'react';
+import { Users as UsersIcon, Shield } from 'lucide-react';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { toast } from 'sonner';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+
+function Users() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/users`, {
+        credentials: 'include'
+      });
+
+      if (!response.ok) throw new Error('Failed to fetch users');
+
+      const data = await response.json();
+      setUsers(data);
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error('فشل تحميل بيانات المستخدمين');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRoleChange = async (userId, newRole) => {
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/users/${userId}/role?role=${newRole}`, {
+        method: 'PUT',
+        credentials: 'include'
+      });
+
+      if (!response.ok) throw new Error('Failed to update role');
+
+      toast.success('تم تحديث الدور بنجاح');
+      fetchUsers();
+    } catch (error) {
+      console.error('Error:', error);
+      toast.error('فشل تحديث الدور');
+    }
+  };
+
+  const getRoleLabel = (role) => {
+    const roles = {
+      admin: 'مدير النظام',
+      operator: 'مشغل النظام',
+      counselor: 'موجه طلابي',
+      principal: 'مدير المدرسة',
+      parent: 'ولي أمر'
+    };
+    return roles[role] || role;
+  };
+
+  const getRoleColor = (role) => {
+    const colors = {
+      admin: 'bg-purple-100 text-purple-800',
+      operator: 'bg-blue-100 text-blue-800',
+      counselor: 'bg-green-100 text-green-800',
+      principal: 'bg-orange-100 text-orange-800',
+      parent: 'bg-slate-100 text-slate-800'
+    };
+    return colors[role] || 'bg-slate-100 text-slate-800';
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#3B5998]"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6" data-testid="users-page">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900">إدارة المستخدمين</h1>
+        <p className="text-slate-600 mt-2">إدارة صلاحيات وأدوار المستخدمين</p>
+      </div>
+
+      <Card className="border-slate-200" data-testid="users-list">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            قائمة المستخدمين
+          </CardTitle>
+          <CardDescription>إجمالي: {users.length} مستخدم</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {users.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">
+              <p>لا توجد بيانات</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {users.map((user, index) => (
+                <div 
+                  key={user.user_id} 
+                  className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200"
+                  data-testid={`user-row-${index}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-[#3B5998] text-white flex items-center justify-center font-bold text-lg">
+                      {user.name?.charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900">{user.name}</p>
+                      <p className="text-sm text-slate-600">{user.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${getRoleColor(user.role)}`}>
+                      {getRoleLabel(user.role)}
+                    </span>
+                    
+                    <Select 
+                      value={user.role} 
+                      onValueChange={(newRole) => handleRoleChange(user.user_id, newRole)}
+                    >
+                      <SelectTrigger className="w-[180px] text-right" data-testid={`role-select-${index}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="admin">مدير النظام</SelectItem>
+                        <SelectItem value="operator">مشغل النظام</SelectItem>
+                        <SelectItem value="counselor">موجه طلابي</SelectItem>
+                        <SelectItem value="principal">مدير المدرسة</SelectItem>
+                        <SelectItem value="parent">ولي أمر</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default Users;
