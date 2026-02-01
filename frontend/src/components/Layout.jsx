@@ -13,6 +13,7 @@ const menuItems = [
   { name: 'الحضور والغياب', path: '/attendance', icon: Fingerprint, roles: ['admin', 'operator'] },
   { name: 'التقارير', path: '/reports', icon: FileBarChart, roles: ['admin', 'operator', 'counselor', 'principal'] },
   { name: 'المستخدمين', path: '/users', icon: Users, roles: ['admin'] },
+  { name: 'لوحة أولياء الأمور', path: '/parent', icon: Users, roles: ['admin', 'parent'] },
 ];
 
 function Layout({ children, user }) {
