@@ -45,7 +45,18 @@ class User(BaseModel):
     name: str
     picture: Optional[str] = None
     role: str = "operator"  # admin, operator, counselor, principal, parent
+    phone: Optional[str] = None
+    password_hash: Optional[str] = None
+    has_changed_password: bool = False
     created_at: datetime
+
+class PhoneLoginRequest(BaseModel):
+    phone: str
+    password: str
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str
 
 class SessionData(BaseModel):
     session_id: str
